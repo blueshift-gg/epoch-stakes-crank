@@ -1,0 +1,86 @@
+# Keeps the epoch stakes sets current on every configured cluster.
+#
+# Every run is idempotent: when `current` already holds the clock epoch it
+# only reads. Epochs last about two days, so a 30-minute schedule rolls each
+# new set within about half an hour of the boundary (GitHub can delay
+# scheduled runs under load; that only delays the roll).
+#
+# Secrets (Settings > Secrets and variables > Actions > Secrets):
+#   CRANK_KEYPAIR        required: the crank key, as a JSON byte array (the
+#                        contents of a Solana CLI keypair file)
+#   TELEGRAM_BOT_TOKEN   optional, with TELEGRAM_CHAT_ID: where alerts go
+#   TELEGRAM_CHAT_ID
+#   MAINNET_RPC_URL, DEVNET_RPC_URL, TESTNET_RPC_URL
+#                        optional: private RPC endpoints (default: public ones)
+#
+# Variables (the Variables tab), all optional:
+#   CLUSTERS             default "mainnet,devnet,testnet"
+#   PRIORITY_FEE, MAINNET_PRIORITY_FEE, ...       micro-lamports per CU
+#   LOW_BALANCE_SOL, MAINNET_LOW_BALANCE_SOL, ... alert threshold (default 0.5)
+name: crank
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One run at a time, so two runs never race over the same buffers.
+concurrency:
+  group: crank
+  cancel-in-progress: false
+
+jobs:
+  crank:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+
+      # Alert history (so a lasting error or low balance doesn't page every
+      # run) is carried from run to run in the Actions cache.
+      - name: Restore alert history
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .crank-state.json
+          key: crank-state-${{ github.run_id }}
+          restore-keys: crank-state-
+
+      - name: Crank
+        env:
+          CRANK_KEYPAIR: ${{ secrets.CRANK_KEYPAIR }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+          DEVNET_RPC_URL: ${{ secrets.DEVNET_RPC_URL }}
+          TESTNET_RPC_URL: ${{ secrets.TESTNET_RPC_URL }}
+          CLUSTERS: ${{ vars.CLUSTERS }}
+          PRIORITY_FEE: ${{ vars.PRIORITY_FEE }}
+          MAINNET_PRIORITY_FEE: ${{ vars.MAINNET_PRIORITY_FEE }}
+          DEVNET_PRIORITY_FEE: ${{ vars.DEVNET_PRIORITY_FEE }}
+          TESTNET_PRIORITY_FEE: ${{ vars.TESTNET_PRIORITY_FEE }}
+          LOW_BALANCE_SOL: ${{ vars.LOW_BALANCE_SOL }}
+          MAINNET_LOW_BALANCE_SOL: ${{ vars.MAINNET_LOW_BALANCE_SOL }}
+          DEVNET_LOW_BALANCE_SOL: ${{ vars.DEVNET_LOW_BALANCE_SOL }}
+          TESTNET_LOW_BALANCE_SOL: ${{ vars.TESTNET_LOW_BALANCE_SOL }}
+        run: |
+          if [ -z "$CRANK_KEYPAIR" ]; then
+            echo "::error::Set the CRANK_KEYPAIR secret"
+            exit 1
+          fi
+          npm run -s crank
+
+      - name: Save alert history
+        if: always()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .crank-state.json
+          key: crank-state-${{ github.run_id }}
+

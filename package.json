@@ -1,0 +1,29 @@
+{
+  "name": "epoch-stakes-crank",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Keeps the epoch stakes program's stake sets current on mainnet, devnet and testnet, with Telegram alerts",
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "crank": "tsx src/main.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "e2e": "scripts/e2e.sh"
+  },
+  "dependencies": {
+    "@blueshift-gg/sigmabuffer": "^0.0.1",
+    "@solana-program/compute-budget": "^0.20.0",
+    "@solana-program/loader-v3": "^0.8.0",
+    "@solana-program/system": "^0.16.0",
+    "@solana/kit": "^8.7.0"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
+  }
+}
