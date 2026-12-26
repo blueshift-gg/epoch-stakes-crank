@@ -178,3 +178,19 @@ describe('retrying RPC transport', async () => {
     expect(calls).toBe(1);
   });
 });
+
+describe('roll summary', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { Threshold, decodeStakeSet, stakeSetEntries, thresholdIndex } = await import('../src/epoch-stakes/index.js');
+  const { topCount } = await import('../src/summary.js');
+
+  it('matches the indices the program stored for mainnet epoch 1125', () => {
+    const set = decodeStakeSet(new Uint8Array(readFileSync(new URL('./fixtures/mainnet-1125.bin', import.meta.url))))!;
+    const list = { epoch: set.epoch, totalStake: set.totalStake, entries: stakeSetEntries(set) };
+    expect(set.epoch).toBe(1125n);
+    for (const t of [Threshold.Supermajority, Threshold.AlpenglowSlow, Threshold.AlpenglowFast]) {
+      expect(topCount(list, t)).toBe(thresholdIndex(set, t) + 1);
+    }
+    expect([Threshold.Supermajority, Threshold.AlpenglowSlow, Threshold.AlpenglowFast].map((t) => topCount(list, t))).toEqual([74, 58, 131]);
+  });
+});
