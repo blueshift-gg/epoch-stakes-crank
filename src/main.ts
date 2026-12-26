@@ -12,10 +12,12 @@
  *
  * Exits non-zero if any cluster failed, so the GitHub Actions run shows red.
  */
-import { createSolanaRpc, createSolanaRpcSubscriptions, type KeyPairSigner } from '@solana/kit';
+import { type Address, createSolanaRpcSubscriptions, type KeyPairSigner } from '@solana/kit';
 import { type ClusterConfig, LAMPORTS_PER_SOL, loadConfig } from './config.js';
-import { EpochStakesClient, PROGRAM_ADDRESS, Threshold, decodeStakeSet, thresholdIndex } from './epoch-stakes/index.js';
+import { EpochStakesClient, PROGRAM_ADDRESS, Threshold, thresholdIndex } from './epoch-stakes/index.js';
 import { Notifier, escapeHtml, loadState, saveState } from './notify.js';
+import { publish } from './publish.js';
+import { createRetryingRpc } from './rpc.js';
 import { closeLeftoverBuffers, ensureSigmabuffer } from './sigmabuffer.js';
 
 /** Lamports as SOL, to 4 decimals. */
@@ -41,10 +43,27 @@ export function describe(e: unknown): string {
   return parts.join('\n').slice(0, 3000);
 }
 
+type RollOutcome =
+  | { kind: 'upToDate'; epoch: bigint }
+  | { kind: 'updated'; epoch: bigint; entries: number; signature: string };
+
+/** Roll `current` to the clock epoch if it's behind: build the list, grow the accounts if needed, publish. */
+async function rollIfBehind(client: EpochStakesClient, signer: KeyPairSigner, program: Address): Promise<RollOutcome> {
+  const { epoch } = await client.rpc.getEpochInfo({ commitment: 'confirmed' }).send();
+  const { current } = await client.fetch();
+  if (current && current.epoch >= epoch) return { kind: 'upToDate', epoch: current.epoch };
+  const list = await client.buildList();
+  await client.ensureCapacity(list.entries.length);
+  const result = await publish(client, signer, program, list);
+  return result.kind === 'updated'
+    ? { kind: 'updated', epoch: list.epoch, entries: list.entries.length, signature: result.signature }
+    : { kind: 'upToDate', epoch: list.epoch };
+}
+
 async function crankCluster(cluster: ClusterConfig, signer: KeyPairSigner, notifier: Notifier): Promise<void> {
   const name = escapeHtml(cluster.name);
   const client = new EpochStakesClient({
-    rpc: createSolanaRpc(cluster.rpcUrl),
+    rpc: createRetryingRpc(cluster.rpcUrl),
     rpcSubscriptions: createSolanaRpcSubscriptions(cluster.wsUrl),
     payer: signer,
     priorityFee: cluster.priorityFee,
@@ -60,7 +79,6 @@ async function crankCluster(cluster: ClusterConfig, signer: KeyPairSigner, notif
 
   try {
     const sigma = await ensureSigmabuffer(client, signer);
-    client.sigmabuffer = sigma.program;
     if (sigma.deployed) {
       await notifier.send(`🛠 <b>${name}</b>: deployed the crank's sigmabuffer <code>${sigma.program}</code> (${link(sigma.deployed)})`);
     }
@@ -68,16 +86,15 @@ async function crankCluster(cluster: ClusterConfig, signer: KeyPairSigner, notif
     const leftovers = await closeLeftoverBuffers(client, signer, sigma.program);
     if (leftovers.closed) console.log(`${cluster.name}: closed ${leftovers.closed} leftover buffer(s), refunding ${sol(leftovers.lamports)} SOL`);
 
-    const outcome = await client.crank();
+    const outcome = await rollIfBehind(client, signer, sigma.program);
     if (outcome.kind === 'upToDate') {
       console.log(`${cluster.name}: up to date at epoch ${outcome.epoch}`);
     } else {
       const { current } = await client.fetch();
-      const set = current ?? decodeStakeSet(new Uint8Array());
-      const top = (t: Threshold) => (set ? `top ${thresholdIndex(set, t) + 1}` : '?');
+      const top = (t: Threshold) => (current ? `top ${thresholdIndex(current, t) + 1}` : '?');
       await notifier.send(
         `🔄 <b>${name}</b>: rolled epoch stakes to epoch <b>${outcome.epoch}</b> (${link(outcome.signature)})\n` +
-          `${outcome.entries} validators, ${set ? wholeSol(set.totalStake) : '?'} SOL staked\n` +
+          `${outcome.entries} validators, ${current ? wholeSol(current.totalStake) : '?'} SOL staked\n` +
           `>2/3: ${top(Threshold.Supermajority)} · 60%: ${top(Threshold.AlpenglowSlow)} · 80%: ${top(Threshold.AlpenglowFast)}`,
       );
     }

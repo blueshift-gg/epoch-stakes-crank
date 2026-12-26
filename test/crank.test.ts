@@ -138,3 +138,43 @@ describe('sigmabuffer address', () => {
     expect(a).not.toBe(await sigmabufferAddress('b1ueHzJnyya1EKZmCD33cSw3L5KZLNp177hJEmUS4oc' as never));
   });
 });
+
+describe('retrying RPC transport', async () => {
+  const { SolanaError, SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR } = await import('@solana/kit');
+  const { withRetries } = await import('../src/rpc.js');
+  const httpError = (statusCode: number, headers = new Headers()) =>
+    new SolanaError(SOLANA_ERROR__RPC__TRANSPORT_HTTP_ERROR, { headers, message: 'x', statusCode });
+
+  it('retries 429s with backoff, honouring Retry-After, then succeeds', async () => {
+    const waits: number[] = [];
+    let calls = 0;
+    const transport = withRetries((async () => {
+      calls++;
+      if (calls === 1) throw httpError(429, new Headers({ 'retry-after': '2' }));
+      if (calls === 2) throw httpError(503);
+      return 'ok';
+    }) as never, async (ms) => void waits.push(ms));
+    await expect(transport({ payload: {} } as never)).resolves.toBe('ok');
+    expect(calls).toBe(3);
+    expect(waits[0]).toBe(2000);
+    expect(waits[1]).toBeGreaterThanOrEqual(1000);
+  });
+
+  it('gives up after a few attempts, and never retries other errors', async () => {
+    let calls = 0;
+    const always429 = withRetries((async () => {
+      calls++;
+      throw httpError(429);
+    }) as never, async () => {});
+    await expect(always429({ payload: {} } as never)).rejects.toThrow();
+    expect(calls).toBe(6);
+
+    calls = 0;
+    const badRequest = withRetries((async () => {
+      calls++;
+      throw httpError(400);
+    }) as never, async () => {});
+    await expect(badRequest({ payload: {} } as never)).rejects.toThrow();
+    expect(calls).toBe(1);
+  });
+});
