@@ -1,104 +1,13 @@
-# Epoch stakes crank
+# Epoch stakes crank (retired)
 
-Keeps the [epoch stakes program](https://github.com/blueshift-gg/epoch-stakes-program)
-(`Stakes3chUwJJn6hX3Ts5oBP9nJCjd6HRRLyFa1mzYH`) current on mainnet, devnet and testnet from a
-GitHub Actions cron job. You configure one keypair, and the crank pings Telegram when it rolls a
-stake set, when its balance runs low, and when anything fails.
+[Afterglow](https://github.com/blueshift-gg/afterglow) now publishes epoch
+stakes for each configured network. The GitHub Actions publisher has been
+removed. The TypeScript implementation remains here for reference.
 
-## What each run does
-
-For each cluster, in turn:
-
-1. **Skips the cluster** if the epoch stakes program isn't deployed there.
-2. **Finds the crank's sigmabuffer.** This is a tiny buffer program
-   ([sigmabuffer](https://www.npmjs.com/package/@blueshift-gg/sigmabuffer)) with the crank key
-   compiled in as its only writer. It lives at an address derived from the crank key (seed
-   `epoch-stakes-sigmabuffer`), so the first run deploys it and later runs find it. That
-   deploy is one transaction costing about 0.006 SOL. The crank key stays its upgrade
-   authority, so it can close the program later to get the deposit back.
-3. **Closes leftover buffers** from runs that died midway, refunding their rent.
-4. **Rolls the stake set if `current` is behind the clock epoch.** It quotes every staked vote
-   account's exact epoch stake from the program, grows the state accounts if the set has grown,
-   uploads the ordered address list to a sigmabuffer buffer, calls `update`, and closes the
-   buffer to refund its rent. Otherwise it only reads.
-5. **Alerts on Telegram:**
-   - 🔄 a stake set rolled: epoch, validator count, total stake, and how many top validators
-     reach >2/3, 60% and 80%;
-   - 🛠 the sigmabuffer was deployed;
-   - ⚠️ the crank's balance is below the threshold: at most once a day per cluster, and at
-     once again after a top-up and a new drop;
-   - ❌ a run failed: when the error first appears or changes, then every 6 hours while it
-     persists, followed by ✅ when the cluster recovers.
-
-The alert history is kept in `.crank-state.json`, which the workflow carries between runs in
-the Actions cache. If any cluster fails, the run exits non-zero, so the run shows red in
-Actions.
-
-## Setup
-
-1. **Create the crank key.** It only needs to hold SOL; nothing else depends on it.
-
-   ```sh
-   solana-keygen new -o crank.json
-   ```
-
-2. **Fund it on each cluster.** About 1 SOL each is plenty. The first mainnet run needs
-   roughly:
-   - 0.4 SOL for the two state accounts, if nobody has created them yet;
-   - 0.15 SOL for the upload buffer, refunded in the same run;
-   - 0.006 SOL for the sigmabuffer.
-
-   After that, each epoch costs well under 0.001 SOL in fees.
-
-3. **Create a Telegram bot.** Message [@BotFather](https://t.me/BotFather), send `/newbot`, and
-   keep the token. Then pick where alerts go:
-   - **Yourself:** send your bot any message, then open
-     `https://api.telegram.org/bot<TOKEN>/getUpdates` and copy `message.chat.id`.
-   - **A group:** add the bot to the group, send a message there, and copy the (negative)
-     `chat.id` from the same page.
-   - **A channel:** add the bot as an admin, and use `@channelname`.
-
-4. **Add the secrets** in the repo's Settings > Secrets and variables > Actions:
-
-   | Secret | |
-   |---|---|
-   | `CRANK_KEYPAIR` | required: the contents of `crank.json` (a JSON byte array) |
-   | `TELEGRAM_BOT_TOKEN` | the bot token |
-   | `TELEGRAM_CHAT_ID` | the chat id or `@channelname` |
-   | `MAINNET_RPC_URL`, `DEVNET_RPC_URL`, `TESTNET_RPC_URL` | optional private RPCs; the public ones work, but a paid mainnet RPC is more reliable |
-
-   Optional variables, on the Variables tab:
-
-   | Variable | Default | |
-   |---|---|---|
-   | `CLUSTERS` | `mainnet,devnet,testnet` | which clusters to crank |
-   | `LOW_BALANCE_SOL`, `MAINNET_LOW_BALANCE_SOL`, ... | `0.5` | alert below this balance |
-   | `PRIORITY_FEE`, `MAINNET_PRIORITY_FEE`, ... | none | micro-lamports per compute unit |
-
-5. **Run it once by hand:** Actions > crank > Run workflow. After that it runs every 30
-   minutes. In a public repo, GitHub pauses schedules after 60 days with no activity; turn it
-   back on from the Actions tab.
-
-## Run it anywhere else
-
-The same code runs from any crontab or terminal:
-
-```sh
-npm ci
-CRANK_KEYPAIR=~/crank.json TELEGRAM_BOT_TOKEN=... TELEGRAM_CHAT_ID=... npm run crank
-```
-
-`CRANK_KEYPAIR` takes a keypair file's path, its contents, or a base58 secret key. Any other
-cluster name in `CLUSTERS` works if you give it `<NAME>_RPC_URL`, as the e2e test does with
-`localnet`.
-
-## Security
-
-The crank key only holds SOL. If it leaked, the worst anyone could do is take that SOL, and
-upgrade or close the crank's own sigmabuffer. The epoch stakes program checks every update
-against the runtime's own stake data, so nobody can publish a wrong stake set with it, or
-with any other key. The workflow pins every action to a commit SHA, so a moved tag can't run
-new code that has the key.
+At cutover, check the last Actions run has finished and the old payer has
+reclaimed its outstanding buffers. Remove unused Actions secrets. Monitor
+each server listener for stale epoch data, publication errors and low payer
+balance. The Telegram alerts from this workflow end with it.
 
 ## Development
 
