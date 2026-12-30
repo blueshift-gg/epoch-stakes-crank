@@ -9,7 +9,7 @@
  *                          array), a path to one, or a base58 secret key.
  *
  * Optional:
- *   CLUSTERS               comma-separated, default "mainnet,devnet,testnet".
+ *   CLUSTERS               comma-separated, default "mainnet,devnet,testnet,edgenet".
  *                          Other names work too, given <NAME>_RPC_URL.
  *   <CLUSTER>_RPC_URL      RPC endpoint (default: the public one).
  *   <CLUSTER>_WS_URL       websocket endpoint (default: derived from the RPC URL).
@@ -50,9 +50,12 @@ const PUBLIC_RPC: Record<string, string> = {
   mainnet: 'https://api.mainnet-beta.solana.com',
   devnet: 'https://api.devnet.solana.com',
   testnet: 'https://api.testnet.solana.com',
+  edgenet: 'https://edgenet.solana.com',
 };
 
-const EXPLORER_CLUSTER: Record<string, string> = { mainnet: '', devnet: '?cluster=devnet', testnet: '?cluster=testnet' };
+const EXPLORER_CLUSTER: Record<string, string> = { mainnet: '', devnet: '?cluster=devnet', testnet: '?cluster=testnet',
+  edgenet: '?cluster=custom&customUrl=https%3A%2F%2Fedgenet.solana.com',
+};
 
 export const LAMPORTS_PER_SOL = 1_000_000_000n;
 
@@ -112,7 +115,7 @@ export async function loadConfig(env: Env = process.env): Promise<Config> {
   if (!keypair) throw new Error('CRANK_KEYPAIR is not set');
   const signer = await createKeyPairSignerFromBytes(keypairBytes(keypair));
 
-  const names = (get(env, 'CLUSTERS') ?? 'mainnet,devnet,testnet')
+  const names = (get(env, 'CLUSTERS') ?? 'mainnet,devnet,testnet,edgenet')
     .split(',')
     .map((n) => n.trim().toLowerCase())
     .filter(Boolean);

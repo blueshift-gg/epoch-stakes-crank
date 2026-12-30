@@ -52,7 +52,8 @@ describe('config', () => {
   it('treats empty variables as unset and requires both Telegram settings', async () => {
     const keypair = await realKeypairJson();
     const config = await loadConfig({ CRANK_KEYPAIR: keypair, CLUSTERS: '', TELEGRAM_BOT_TOKEN: '', TELEGRAM_CHAT_ID: '' });
-    expect(config.clusters.map((c) => c.name)).toEqual(['mainnet', 'devnet', 'testnet']);
+    expect(config.clusters.map((c) => c.name)).toEqual(['mainnet', 'devnet', 'testnet', 'edgenet']);
+    expect(config.clusters[3].rpcUrl).toBe('https://edgenet.solana.com');
     expect(config.telegram).toBeUndefined();
     await expect(loadConfig({ CRANK_KEYPAIR: keypair, TELEGRAM_BOT_TOKEN: 'x' })).rejects.toThrow(/both/);
     await expect(loadConfig({})).rejects.toThrow(/CRANK_KEYPAIR/);

@@ -1,8 +1,9 @@
 # Keeps the epoch stakes sets current on every configured cluster.
 #
 # Every run is idempotent: when `current` already holds the clock epoch it
-# only reads. Epochs last about two days, so a 30-minute schedule rolls each
-# new set within about half an hour of the boundary (GitHub can delay
+# only reads. Epochs last about two days on mainnet, devnet and testnet and
+# about 28 minutes on edgenet, so a 15-minute schedule rolls each new set
+# within about a quarter of an hour of the boundary (GitHub can delay
 # scheduled runs under load; that only delays the roll).
 #
 # Secrets (Settings > Secrets and variables > Actions > Secrets):
@@ -10,18 +11,18 @@
 #                        contents of a Solana CLI keypair file)
 #   TELEGRAM_BOT_TOKEN   optional, with TELEGRAM_CHAT_ID: where alerts go
 #   TELEGRAM_CHAT_ID
-#   MAINNET_RPC_URL, DEVNET_RPC_URL, TESTNET_RPC_URL
+#   MAINNET_RPC_URL, DEVNET_RPC_URL, TESTNET_RPC_URL, EDGENET_RPC_URL
 #                        optional: private RPC endpoints (default: public ones)
 #
 # Variables (the Variables tab), all optional:
-#   CLUSTERS             default "mainnet,devnet,testnet"
+#   CLUSTERS             default "mainnet,devnet,testnet,edgenet"
 #   PRIORITY_FEE, MAINNET_PRIORITY_FEE, ...       micro-lamports per CU
 #   LOW_BALANCE_SOL, MAINNET_LOW_BALANCE_SOL, ... alert threshold (default 0.5)
 name: crank
 
 on:
   schedule:
-    - cron: "*/30 * * * *"
+    - cron: "*/15 * * * *"
   workflow_dispatch:
 
 permissions:
@@ -61,15 +62,18 @@ jobs:
           MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
           DEVNET_RPC_URL: ${{ secrets.DEVNET_RPC_URL }}
           TESTNET_RPC_URL: ${{ secrets.TESTNET_RPC_URL }}
+          EDGENET_RPC_URL: ${{ secrets.EDGENET_RPC_URL }}
           CLUSTERS: ${{ vars.CLUSTERS }}
           PRIORITY_FEE: ${{ vars.PRIORITY_FEE }}
           MAINNET_PRIORITY_FEE: ${{ vars.MAINNET_PRIORITY_FEE }}
           DEVNET_PRIORITY_FEE: ${{ vars.DEVNET_PRIORITY_FEE }}
           TESTNET_PRIORITY_FEE: ${{ vars.TESTNET_PRIORITY_FEE }}
+          EDGENET_PRIORITY_FEE: ${{ vars.EDGENET_PRIORITY_FEE }}
           LOW_BALANCE_SOL: ${{ vars.LOW_BALANCE_SOL }}
           MAINNET_LOW_BALANCE_SOL: ${{ vars.MAINNET_LOW_BALANCE_SOL }}
           DEVNET_LOW_BALANCE_SOL: ${{ vars.DEVNET_LOW_BALANCE_SOL }}
           TESTNET_LOW_BALANCE_SOL: ${{ vars.TESTNET_LOW_BALANCE_SOL }}
+          EDGENET_LOW_BALANCE_SOL: ${{ vars.EDGENET_LOW_BALANCE_SOL }}
         run: |
           if [ -z "$CRANK_KEYPAIR" ]; then
             echo "::error::Set the CRANK_KEYPAIR secret"
