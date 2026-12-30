@@ -6,7 +6,6 @@
  */
 import { SigmaBuffer, getProgramDataAddress } from '@blueshift-gg/sigmabuffer';
 import { type Address, type Instruction, type KeyPairSigner, createAddressWithSeed } from '@solana/kit';
-import { getSetComputeUnitLimitInstruction } from '@solana-program/compute-budget';
 import {
   LOADER_V3_PROGRAM_ADDRESS,
   getDeployWithMaxDataLenInstruction,
@@ -21,8 +20,6 @@ export const SIGMABUFFER_PROGRAM_SEED = 'epoch-stakes-sigmabuffer';
 /** Loader-v3 layout sizes. */
 const LOADER_BUFFER_HEADER = 37;
 const LOADER_PROGRAM_SIZE = 36;
-/** The whole deploy measures under 10k CU. */
-const DEPLOY_COMPUTE_UNITS = 20_000;
 /** Buffer closes per transaction. */
 const CLOSES_PER_TX = 10;
 
@@ -69,7 +66,6 @@ async function deployInstructions(client: EpochStakesClient, signer: KeyPairSign
     });
 
   return [
-    getSetComputeUnitLimitInstruction({ units: DEPLOY_COMPUTE_UNITS }),
     await create(buffer, bufferSeed, LOADER_BUFFER_HEADER + elf.length),
     getInitializeBufferInstruction({ sourceAccount: buffer, bufferAuthority: signer.address }),
     getWriteInstruction({ bufferAccount: buffer, bufferAuthority: signer, offset: 0, bytes: elf }),

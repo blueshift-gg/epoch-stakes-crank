@@ -73,7 +73,7 @@ Actions.
    |---|---|---|
    | `CLUSTERS` | `mainnet,devnet,testnet` | which clusters to crank |
    | `LOW_BALANCE_SOL`, `MAINNET_LOW_BALANCE_SOL`, ... | `0.5` | alert below this balance |
-   | `PRIORITY_FEE`, `MAINNET_PRIORITY_FEE`, ... | none | micro-lamports per compute unit |
+   | `PRIORITY_FEE`, `MAINNET_PRIORITY_FEE`, ... | none | micro-lamports per compute unit; transactions are v1, so each pays this times its compute unit limit, as a flat fee |
 
 5. **Run it once by hand:** Actions > crank > Run workflow. After that it runs every 30
    minutes. In a public repo, GitHub pauses schedules after 60 days with no activity; turn it

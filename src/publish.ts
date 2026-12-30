@@ -9,14 +9,12 @@
  */
 import { SigmaBuffer } from '@blueshift-gg/sigmabuffer';
 import { type Address, type KeyPairSigner, type Signature, SOLANA_ERROR__INSTRUCTION_ERROR__CUSTOM, isSolanaError } from '@solana/kit';
-import { getSetComputeUnitLimitInstruction } from '@solana-program/compute-budget';
 import {
   EPOCH_STAKES_PROGRAM_ERROR__ALREADY_UPDATED,
   type EpochStakesClient,
   type StakeList,
   encodeAddresses,
   getUpdateInstruction,
-  updateComputeUnits,
 } from './epoch-stakes/index.js';
 
 /** Tries at the update: a lagging node can briefly see the buffer incomplete. */
@@ -42,8 +40,8 @@ export async function publish(
 
   // `update` and the close in one transaction: the set lands and the rent
   // comes back together, or neither happens and the buffer waits for a retry.
+  // `client.send` sizes its compute limits by simulating it.
   const instructions = [
-    getSetComputeUnitLimitInstruction({ units: updateComputeUnits(list.entries.length) + 5_000 }),
     getUpdateInstruction({ addressList: buffer.address, offset: 0 }),
     ...sigma.close(buffer.address).instructions([signer]),
   ];
