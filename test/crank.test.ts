@@ -195,3 +195,13 @@ describe('roll summary', async () => {
     expect([Threshold.Supermajority, Threshold.AlpenglowSlow, Threshold.AlpenglowFast].map((t) => topCount(list, t))).toEqual([74, 58, 131]);
   });
 });
+
+describe('isMethodNotFound', () => {
+  it('recognizes JSON-RPC -32601 in the forms RPC clients throw', async () => {
+    const { isMethodNotFound } = await import('../src/sigmabuffer.js');
+    expect(isMethodNotFound(new Error('JSON-RPC error: The method does not exist / is not available (Method not found)'))).toBe(true);
+    expect(isMethodNotFound({ context: { __code: -32601 } })).toBe(true);
+    expect(isMethodNotFound(new Error('Transaction simulation failed'))).toBe(false);
+  });
+});
+

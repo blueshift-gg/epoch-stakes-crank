@@ -92,9 +92,17 @@ export async function closeLeftoverBuffers(
   client: EpochStakesClient,
   signer: KeyPairSigner,
   program: Address,
-): Promise<{ closed: number; lamports: bigint }> {
+): Promise<{ closed: number; lamports: bigint; skipped?: boolean }> {
   const sigma = new SigmaBuffer(program, { rpc: client.rpc });
-  const leftovers = await sigma.list(signer.address);
+  let leftovers: Awaited<ReturnType<SigmaBuffer['list']>>;
+  try {
+    leftovers = await sigma.list(signer.address);
+  } catch (err) {
+    // Listing scans with getProgramAccounts, which some RPCs (edgenet's public
+    // one) don't serve. Cleanup is housekeeping: skip it rather than fail.
+    if (isMethodNotFound(err)) return { closed: 0, lamports: 0n, skipped: true };
+    throw err;
+  }
   for (let i = 0; i < leftovers.length; i += CLOSES_PER_TX) {
     const batch = leftovers.slice(i, i + CLOSES_PER_TX).map((b) => b.address);
     await client.send(sigma.close(...batch).instructions([signer]));
@@ -105,4 +113,10 @@ export async function closeLeftoverBuffers(
 async function fetchMany(client: EpochStakesClient, addresses: Address[]): Promise<(Uint8Array | null)[]> {
   const { value } = await client.rpc.getMultipleAccounts(addresses, { encoding: 'base64', commitment: 'confirmed' }).send();
   return value.map((account) => (account ? new Uint8Array(Buffer.from(account.data[0], 'base64')) : null));
+}
+
+/** JSON-RPC -32601: the node doesn't offer this method. */
+export function isMethodNotFound(err: unknown): boolean {
+  const e = err as { context?: { __code?: number }; code?: number; message?: string } | undefined;
+  return e?.context?.__code === -32601 || e?.code === -32601 || /method not found|method does not exist/i.test(String(e?.message ?? err));
 }

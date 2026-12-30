@@ -83,6 +83,7 @@ async function crankCluster(cluster: ClusterConfig, signer: KeyPairSigner, notif
     }
 
     const leftovers = await closeLeftoverBuffers(client, signer, sigma.program);
+    if (leftovers.skipped) console.log(`${cluster.name}: RPC has no getProgramAccounts; skipped leftover-buffer cleanup`);
     if (leftovers.closed) console.log(`${cluster.name}: closed ${leftovers.closed} leftover buffer(s), refunding ${sol(leftovers.lamports)} SOL`);
 
     const outcome = await rollIfBehind(client, signer, sigma.program);
