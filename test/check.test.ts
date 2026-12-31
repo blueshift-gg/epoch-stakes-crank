@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { graceMs, outOfSync, readEpoch, slotMsFrom } from '../src/check.js';
+import { checkCluster, graceMs, outOfSync, readEpoch, slotMsFrom } from '../src/check.js';
 
 const mainnet = { slotsInEpoch: 432_000, slotMs: 400 };
 const edgenet = { slotsInEpoch: 9_000, slotMs: 190 };
@@ -59,5 +59,14 @@ describe('readEpoch', () => {
   });
   it('refuses data shorter than 8 bytes', () => {
     expect(() => readEpoch(Buffer.from([1, 2, 3]).toString('base64'))).toThrow(/8 bytes/);
+  });
+});
+
+describe('checkCluster', () => {
+  it('never reports the RPC URL, even a malformed one (it may carry an API key)', async () => {
+    const r = await checkCluster('mainnet', 'not a url?api-key=SECRET123');
+    expect(r.ok).toBe(false);
+    expect(r.line).toContain('mainnet');
+    expect(r.line).not.toContain('SECRET123');
   });
 });

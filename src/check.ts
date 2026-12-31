@@ -88,6 +88,12 @@ async function rpc<T>(url: string, method: string, params: unknown[]): Promise<T
 export type Report = { cluster: string; ok: boolean; line: string };
 
 export async function checkCluster(cluster: string, url: string): Promise<Report> {
+  // A URL that can't parse would end up in fetch's error message, API key and all.
+  try {
+    new URL(url);
+  } catch {
+    return { cluster, ok: false, line: `${cluster}: could not check: invalid RPC URL` };
+  }
   try {
     const info = await rpc<{ epoch: number; slotIndex: number; slotsInEpoch: number }>(url, 'getEpochInfo', [
       { commitment: 'confirmed' },
@@ -121,7 +127,7 @@ export async function checkCluster(cluster: string, url: string): Promise<Report
     };
   } catch (e) {
     // Never the URL: it may carry an API key.
-    const message = e instanceof Error ? e.message : String(e);
+    const message = (e instanceof Error ? e.message : String(e)).split(url).join('<rpc>');
     return { cluster, ok: false, line: `${cluster}: could not check: ${message}` };
   }
 }

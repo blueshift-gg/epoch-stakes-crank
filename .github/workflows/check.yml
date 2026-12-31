@@ -10,6 +10,10 @@
 # Secrets (all optional): MAINNET_RPC_URL, DEVNET_RPC_URL, TESTNET_RPC_URL,
 # EDGENET_RPC_URL (default: the public RPCs), TELEGRAM_BOT_TOKEN and
 # TELEGRAM_CHAT_ID. Variable: CLUSTERS (default "mainnet,devnet,testnet,edgenet").
+#
+# GitHub pauses schedules in a public repo after 60 days without activity. The
+# keepalive job re-enables this workflow once a day, which resets that clock,
+# so the check never stops silently.
 name: check
 
 on:
@@ -45,3 +49,19 @@ jobs:
           EDGENET_RPC_URL: ${{ secrets.EDGENET_RPC_URL }}
           CLUSTERS: ${{ vars.CLUSTERS }}
         run: npm run -s check
+
+  keepalive:
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Re-enable this workflow once a day
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          # The first scheduled run after midnight UTC only.
+          [ "$(date -u +%H%M)" \< 0010 ] || exit 0
+          gh api -X PUT "repos/$REPOSITORY/actions/workflows/check.yml/enable"

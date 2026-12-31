@@ -11,7 +11,8 @@ each cluster it compares the clock epoch with `current`'s; behind is fine for mi
 third of the epoch) after a boundary. Past that, or when a cluster can't be checked, the run fails
 (GitHub emails on a failed scheduled run) and, with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`
 set, alerts. Its other secrets are the optional `<CLUSTER>_RPC_URL`s. Run it locally with
-`npm run -s check`.
+`npm run -s check`. GitHub pauses schedules in a public repo after 60 days without activity; a
+keepalive job in the same workflow re-enables it daily, which resets that clock.
 
 The crank below still runs from a terminal or a crontab, for example to set up a key's
 sigmabuffer (`ensureSigmabuffer`) before a service uses it.
