@@ -1,0 +1,47 @@
+# Proves no network's epoch-stakes set is out of sync, holding no key.
+#
+# The sets are published by epoch-stakes-service, one pod per network in the
+# cluster (blueshift-gg/epoch-stakes-program, docs/service-setup.md). This only
+# reads: for each cluster, the clock epoch against `current`'s epoch. Behind is
+# fine for min(10 minutes, a third of the epoch) after a boundary; past that,
+# or when a cluster can't be checked, the run fails (GitHub emails on a failed
+# scheduled run) and, with Telegram configured, alerts.
+#
+# Secrets (all optional): MAINNET_RPC_URL, DEVNET_RPC_URL, TESTNET_RPC_URL,
+# EDGENET_RPC_URL (default: the public RPCs), TELEGRAM_BOT_TOKEN and
+# TELEGRAM_CHAT_ID. Variable: CLUSTERS (default "mainnet,devnet,testnet,edgenet").
+name: check
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: check
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Check
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          MAINNET_RPC_URL: ${{ secrets.MAINNET_RPC_URL }}
+          DEVNET_RPC_URL: ${{ secrets.DEVNET_RPC_URL }}
+          TESTNET_RPC_URL: ${{ secrets.TESTNET_RPC_URL }}
+          EDGENET_RPC_URL: ${{ secrets.EDGENET_RPC_URL }}
+          CLUSTERS: ${{ vars.CLUSTERS }}
+        run: npm run -s check

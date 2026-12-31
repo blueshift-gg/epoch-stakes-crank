@@ -1,9 +1,20 @@
 # Epoch stakes crank
 
 Keeps the [epoch stakes program](https://github.com/blueshift-gg/epoch-stakes-program)
-(`Stakes3chUwJJn6hX3Ts5oBP9nJCjd6HRRLyFa1mzYH`) current on mainnet, devnet and testnet from a
-GitHub Actions cron job. You configure one keypair, and the crank pings Telegram when it rolls a
-stake set, when its balance runs low, and when anything fails.
+(`Stakes3chUwJJn6hX3Ts5oBP9nJCjd6HRRLyFa1mzYH`) current. You configure one keypair, and the crank
+pings Telegram when it rolls a stake set, when its balance runs low, and when anything fails.
+
+**In production the sets are published by epoch-stakes-service**, one pod per network in the
+cluster (see the program repo's `docs/service-setup.md`). This repo's GitHub Actions job no longer
+cranks: `check.yml` runs every 10 minutes, holds no key, and proves every network is in sync. For
+each cluster it compares the clock epoch with `current`'s; behind is fine for min(10 minutes, a
+third of the epoch) after a boundary. Past that, or when a cluster can't be checked, the run fails
+(GitHub emails on a failed scheduled run) and, with `TELEGRAM_BOT_TOKEN` and `TELEGRAM_CHAT_ID`
+set, alerts. Its other secrets are the optional `<CLUSTER>_RPC_URL`s. Run it locally with
+`npm run -s check`.
+
+The crank below still runs from a terminal or a crontab, for example to set up a key's
+sigmabuffer (`ensureSigmabuffer`) before a service uses it.
 
 ## What each run does
 
@@ -58,7 +69,7 @@ Actions.
      `chat.id` from the same page.
    - **A channel:** add the bot as an admin, and use `@channelname`.
 
-4. **Add the secrets** in the repo's Settings > Secrets and variables > Actions:
+4. **Give it the key and secrets** as environment variables (below):
 
    | Secret | |
    |---|---|
@@ -75,9 +86,9 @@ Actions.
    | `LOW_BALANCE_SOL`, `MAINNET_LOW_BALANCE_SOL`, ... | `0.5` | alert below this balance |
    | `PRIORITY_FEE`, `MAINNET_PRIORITY_FEE`, ... | none | micro-lamports per compute unit; transactions are v1, so each pays this times its compute unit limit, as a flat fee |
 
-5. **Run it once by hand:** Actions > crank > Run workflow. After that it runs every 15
-   minutes. In a public repo, GitHub pauses schedules after 60 days with no activity; turn it
-   back on from the Actions tab.
+5. **Run it** with `npm run -s crank`, or from a crontab. Never alongside
+   epoch-stakes-service with the same key on the same network: two cranks would share the
+   sigmabuffer.
 
 ## Run it anywhere else
 
