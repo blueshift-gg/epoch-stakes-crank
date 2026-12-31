@@ -63,5 +63,5 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           # The first scheduled run after midnight UTC only.
-          [ "$(date -u +%H%M)" \< 0010 ] || exit 0
+          [ "$((10#$(date -u +%H%M)))" -lt 10 ] || exit 0
           gh api -X PUT "repos/$REPOSITORY/actions/workflows/check.yml/enable"
